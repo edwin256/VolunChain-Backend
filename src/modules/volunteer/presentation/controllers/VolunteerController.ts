@@ -1,8 +1,9 @@
 import { Request, Response, NextFunction } from "express";
-import { asyncHandler } from "../../../shared/infrastructure/utils/async-handler";
+import { asyncHandler } from "../../../modules/shared/infrastructure/utils/async-handler";
 import { validateDto, validateParamsDto } from "../../../shared/middleware/validation.middleware";
-import { AppException, HttpStatus, ErrorCodes } from "../../../shared/exceptions/AppException";
 import { Logger } from "../../../utils/logger";
+import { handleVolunteerError } from "../errors/volunteer-error.mapper";
+import { AuthenticatedRequest } from "../../../types/auth.types";
 
 // Use cases
 import { CreateVolunteerUseCase } from "../../use-cases/create-volunteer.use-case";
@@ -49,11 +50,30 @@ export class VolunteerController {
    * @returns 201 with created volunteer data
    */
   create = asyncHandler(
-    async (req: Request<object, object, CreateVolunteerDTO>, res: Response): Promise<void> => {
-      this.logger.info("Creating new volunteer", { projectId: req.body.projectId });
+    async (req: AuthenticatedRequest<object, object, CreateVolunteerDTO>, res: Response, next: NextFunction): Promise<void> => {
+      const { projectId } = req.body;
+      const traceId = req.traceId;
+      const userId = req.user?.userId;
+      
+      this.logger.info("Starting volunteer creation", { 
+        method: "POST", 
+        path: "/volunteers", 
+        projectId, 
+        userId,
+        traceId 
+      });
 
       try {
         const volunteer = await this.createVolunteerUseCase.execute(req.body);
+
+        this.logger.info("Volunteer created successfully", { 
+          method: "POST", 
+          path: "/volunteers", 
+          volunteerId: volunteer.id, 
+          projectId, 
+          userId,
+          traceId 
+        });
 
         res.status(201).json({
           success: true,
@@ -61,16 +81,35 @@ export class VolunteerController {
           message: "Volunteer created successfully",
         });
       } catch (error: unknown) {
-        this.logger.error("Failed to create volunteer", error);
-        
-        if (error instanceof Error) {
-          throw new AppException(
-            error.message,
-            HttpStatus.BAD_REQUEST,
-            ErrorCodes.VALIDATION_ERROR
-          );
+        // Log domain errors as warnings (4xx errors)
+        if (error instanceof Error && (
+          error.message.includes("not found") || 
+          error.message.includes("already registered") ||
+          error.message.includes("position is full") ||
+          error.message.includes("validation")
+        )) {
+          this.logger.warn("Volunteer creation failed - domain error", { 
+            method: "POST", 
+            path: "/volunteers", 
+            projectId, 
+            userId,
+            error: error.message, 
+            traceId 
+          });
+        } else {
+          // Log unhandled exceptions as errors
+          this.logger.error("Volunteer creation failed - unhandled error", { 
+            method: "POST", 
+            path: "/volunteers", 
+            projectId, 
+            userId,
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+            traceId 
+          });
         }
-        throw error;
+        
+        handleVolunteerError(error as Error, next);
       }
     }
   );
@@ -83,37 +122,60 @@ export class VolunteerController {
    * @returns 200 with volunteer data or 404 if not found
    */
   findById = asyncHandler(
-    async (req: Request<UuidParamsDto>, res: Response): Promise<void> => {
+    async (req: AuthenticatedRequest<UuidParamsDto>, res: Response, next: NextFunction): Promise<void> => {
       const { id } = req.params;
-      this.logger.info("Fetching volunteer by ID", { volunteerId: id });
+      const traceId = req.traceId;
+      const userId = req.user?.userId;
+      
+      this.logger.info("Starting volunteer fetch by ID", { 
+        method: "GET", 
+        path: "/volunteers/:id", 
+        volunteerId: id, 
+        userId,
+        traceId 
+      });
 
       try {
         const volunteer = await this.getVolunteerByIdUseCase.execute(id);
 
         if (!volunteer) {
-          throw new AppException(
-            "Volunteer not found",
-            HttpStatus.NOT_FOUND,
-            ErrorCodes.RESOURCE_NOT_FOUND
-          );
+          throw new Error("Volunteer not found");
         }
+
+        this.logger.info("Volunteer fetched successfully", { 
+          method: "GET", 
+          path: "/volunteers/:id", 
+          volunteerId: id, 
+          traceId 
+        });
 
         res.status(200).json({
           success: true,
           data: volunteer.toObject(),
         });
       } catch (error: unknown) {
-        this.logger.error("Failed to fetch volunteer by ID", { volunteerId: id, error });
-        
-        if (error instanceof AppException) {
-          throw error;
+        // Log domain errors as warnings (4xx errors)
+        if (error instanceof Error && error.message.includes("not found")) {
+          this.logger.warn("Volunteer fetch failed - not found", { 
+            method: "GET", 
+            path: "/volunteers/:id", 
+            volunteerId: id, 
+            error: error.message, 
+            traceId 
+          });
+        } else {
+          // Log unhandled exceptions as errors
+          this.logger.error("Volunteer fetch failed - unhandled error", { 
+            method: "GET", 
+            path: "/volunteers/:id", 
+            volunteerId: id, 
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+            traceId 
+          });
         }
         
-        throw new AppException(
-          "Failed to fetch volunteer",
-          HttpStatus.INTERNAL_SERVER_ERROR,
-          ErrorCodes.INTERNAL_ERROR
-        );
+        handleVolunteerError(error as Error, next);
       }
     }
   );
@@ -127,16 +189,23 @@ export class VolunteerController {
    */
   listByProject = asyncHandler(
     async (
-      req: Request<ProjectIdParamsDto, object, object, PaginationQueryDto>,
-      res: Response
+      req: AuthenticatedRequest<ProjectIdParamsDto, object, object, PaginationQueryDto>,
+      res: Response,
+      next: NextFunction
     ): Promise<void> => {
       const { projectId } = req.params;
       const { page = 1, limit = 10 } = req.query;
+      const traceId = req.traceId;
+      const userId = req.user?.userId;
       
-      this.logger.info("Fetching volunteers by project", { 
+      this.logger.info("Starting volunteer list by project", { 
+        method: "GET", 
+        path: "/projects/:projectId/volunteers", 
         projectId, 
         page, 
-        limit 
+        limit, 
+        userId,
+        traceId 
       });
 
       try {
@@ -145,6 +214,16 @@ export class VolunteerController {
           page,
           limit
         );
+
+        this.logger.info("Volunteers listed successfully", { 
+          method: "GET", 
+          path: "/projects/:projectId/volunteers", 
+          projectId, 
+          page, 
+          limit, 
+          totalVolunteers: result.total, 
+          traceId 
+        });
 
         res.status(200).json({
           success: true,
@@ -159,20 +238,35 @@ export class VolunteerController {
           },
         });
       } catch (error: unknown) {
-        this.logger.error("Failed to fetch volunteers by project", { 
-          projectId, 
-          error 
-        });
-        
-        if (error instanceof AppException) {
-          throw error;
+        // Log domain errors as warnings (4xx errors)
+        if (error instanceof Error && (
+          error.message.includes("not found") || 
+          error.message.includes("validation")
+        )) {
+          this.logger.warn("Volunteer list failed - domain error", { 
+            method: "GET", 
+            path: "/projects/:projectId/volunteers", 
+            projectId, 
+            page, 
+            limit, 
+            error: error.message, 
+            traceId 
+          });
+        } else {
+          // Log unhandled exceptions as errors
+          this.logger.error("Volunteer list failed - unhandled error", { 
+            method: "GET", 
+            path: "/projects/:projectId/volunteers", 
+            projectId, 
+            page, 
+            limit, 
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+            traceId 
+          });
         }
         
-        throw new AppException(
-          "Failed to fetch volunteers",
-          HttpStatus.INTERNAL_SERVER_ERROR,
-          ErrorCodes.INTERNAL_ERROR
-        );
+        handleVolunteerError(error as Error, next);
       }
     }
   );
@@ -186,14 +280,29 @@ export class VolunteerController {
    */
   update = asyncHandler(
     async (
-      req: Request<UuidParamsDto, object, UpdateVolunteerDTO>,
-      res: Response
+      req: AuthenticatedRequest<UuidParamsDto, object, UpdateVolunteerDTO>,
+      res: Response,
+      next: NextFunction
     ): Promise<void> => {
       const { id } = req.params;
-      this.logger.info("Updating volunteer", { volunteerId: id });
+      const traceId = req.traceId;
+      
+      this.logger.info("Starting volunteer update", { 
+        method: "PUT", 
+        path: "/volunteers/:id", 
+        volunteerId: id, 
+        traceId 
+      });
 
       try {
         const volunteer = await this.updateVolunteerUseCase.execute(id, req.body);
+
+        this.logger.info("Volunteer updated successfully", { 
+          method: "PUT", 
+          path: "/volunteers/:id", 
+          volunteerId: id, 
+          traceId 
+        });
 
         res.status(200).json({
           success: true,
@@ -201,25 +310,32 @@ export class VolunteerController {
           message: "Volunteer updated successfully",
         });
       } catch (error: unknown) {
-        this.logger.error("Failed to update volunteer", { volunteerId: id, error });
-        
-        if (error instanceof Error && error.message === "Volunteer not found") {
-          throw new AppException(
-            "Volunteer not found",
-            HttpStatus.NOT_FOUND,
-            ErrorCodes.RESOURCE_NOT_FOUND
-          );
+        // Log domain errors as warnings (4xx errors)
+        if (error instanceof Error && (
+          error.message.includes("not found") || 
+          error.message.includes("validation") ||
+          error.message.includes("state")
+        )) {
+          this.logger.warn("Volunteer update failed - domain error", { 
+            method: "PUT", 
+            path: "/volunteers/:id", 
+            volunteerId: id, 
+            error: error.message, 
+            traceId 
+          });
+        } else {
+          // Log unhandled exceptions as errors
+          this.logger.error("Volunteer update failed - unhandled error", { 
+            method: "PUT", 
+            path: "/volunteers/:id", 
+            volunteerId: id, 
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+            traceId 
+          });
         }
         
-        if (error instanceof AppException) {
-          throw error;
-        }
-        
-        throw new AppException(
-          "Failed to update volunteer",
-          HttpStatus.INTERNAL_SERVER_ERROR,
-          ErrorCodes.INTERNAL_ERROR
-        );
+        handleVolunteerError(error as Error, next);
       }
     }
   );
@@ -232,34 +348,57 @@ export class VolunteerController {
    * @returns 204 on successful deletion or 404 if not found
    */
   remove = asyncHandler(
-    async (req: Request<UuidParamsDto>, res: Response): Promise<void> => {
+    async (req: AuthenticatedRequest<UuidParamsDto>, res: Response, next: NextFunction): Promise<void> => {
       const { id } = req.params;
-      this.logger.info("Deleting volunteer", { volunteerId: id });
+      const traceId = req.traceId;
+      const userId = req.user?.userId;
+      
+      this.logger.info("Starting volunteer deletion", { 
+        method: "DELETE", 
+        path: "/volunteers/:id", 
+        volunteerId: id, 
+        userId,
+        traceId 
+      });
 
       try {
         await this.deleteVolunteerUseCase.execute(id);
 
+        this.logger.info("Volunteer deleted successfully", { 
+          method: "DELETE", 
+          path: "/volunteers/:id", 
+          volunteerId: id, 
+          traceId 
+        });
+
         res.status(204).send();
       } catch (error: unknown) {
-        this.logger.error("Failed to delete volunteer", { volunteerId: id, error });
-        
-        if (error instanceof Error && error.message === "Volunteer not found") {
-          throw new AppException(
-            "Volunteer not found",
-            HttpStatus.NOT_FOUND,
-            ErrorCodes.RESOURCE_NOT_FOUND
-          );
+        // Log domain errors as warnings (4xx errors)
+        if (error instanceof Error && (
+          error.message.includes("not found") || 
+          error.message.includes("validation") ||
+          error.message.includes("state")
+        )) {
+          this.logger.warn("Volunteer deletion failed - domain error", { 
+            method: "DELETE", 
+            path: "/volunteers/:id", 
+            volunteerId: id, 
+            error: error.message, 
+            traceId 
+          });
+        } else {
+          // Log unhandled exceptions as errors
+          this.logger.error("Volunteer deletion failed - unhandled error", { 
+            method: "DELETE", 
+            path: "/volunteers/:id", 
+            volunteerId: id, 
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
+            traceId 
+          });
         }
         
-        if (error instanceof AppException) {
-          throw error;
-        }
-        
-        throw new AppException(
-          "Failed to delete volunteer",
-          HttpStatus.INTERNAL_SERVER_ERROR,
-          ErrorCodes.INTERNAL_ERROR
-        );
+        handleVolunteerError(error as Error, next);
       }
     }
   );
