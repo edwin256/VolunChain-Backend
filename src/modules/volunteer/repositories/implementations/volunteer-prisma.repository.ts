@@ -18,6 +18,7 @@ export class VolunteerPrismaRepository implements IVolunteerRepository {
         requirements: volunteerData.requirements,
         incentive: volunteerData.incentive,
         projectId: volunteerData.projectId,
+        maxVolunteers: volunteerData.maxVolunteers,
       },
     });
 
@@ -68,6 +69,7 @@ export class VolunteerPrismaRepository implements IVolunteerRepository {
         description: volunteerData.description,
         requirements: volunteerData.requirements,
         incentive: volunteerData.incentive,
+        maxVolunteers: volunteerData.maxVolunteers,
       },
     });
 
