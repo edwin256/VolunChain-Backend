@@ -23,3 +23,21 @@ export class VolunteerNotFoundError extends VolunteerRegistrationError {
     super("Volunteer position not found");
   }
 }
+
+export class VolunteerValidationError extends VolunteerRegistrationError {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+export class VolunteerStateError extends VolunteerRegistrationError {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+export class VolunteerAuthorizationError extends VolunteerRegistrationError {
+  constructor(message: string) {
+    super(message);
+  }
+}
