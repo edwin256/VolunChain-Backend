@@ -8,6 +8,7 @@ export interface VolunteerProps {
   requirements: string;
   projectId: string;
   incentive?: string;
+  maxVolunteers?: number;
 }
 
 @Entity("volunteers")
@@ -27,6 +28,9 @@ export class Volunteer extends BaseEntity {
   @Column({ type: "uuid", nullable: false })
   projectId!: string;
 
+  @Column({ type: "int", nullable: true, default: 10 })
+  maxVolunteers?: number;
+
   @ManyToOne(() => Project, (project) => project.volunteers, {
     nullable: false,
   })
@@ -43,6 +47,7 @@ export class Volunteer extends BaseEntity {
     volunteer.requirements = props.requirements;
     volunteer.projectId = props.projectId;
     volunteer.incentive = props.incentive;
+    volunteer.maxVolunteers = props.maxVolunteers || 10;
 
     return volunteer;
   }
@@ -72,6 +77,13 @@ export class Volunteer extends BaseEntity {
     if (props.incentive !== undefined) {
       this.incentive = props.incentive;
     }
+
+    if (props.maxVolunteers !== undefined) {
+      if (props.maxVolunteers < 1) {
+        throw new Error("Max volunteers must be at least 1");
+      }
+      this.maxVolunteers = props.maxVolunteers;
+    }
   }
 
   public toObject(): VolunteerProps & {
@@ -86,6 +98,7 @@ export class Volunteer extends BaseEntity {
       requirements: this.requirements,
       projectId: this.projectId,
       incentive: this.incentive,
+      maxVolunteers: this.maxVolunteers,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };
