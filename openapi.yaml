@@ -31,6 +31,8 @@ tags:
     description: Wallet-based authentication endpoints
   - name: API Info
     description: API version and health information
+  - name: Volunteers
+    description: Volunteer management endpoints
 
 paths:
   # API Root endpoint (available at /api/)
@@ -416,6 +418,296 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /volunteers:
+    post:
+      tags:
+        - Volunteers
+      summary: "Create volunteer"
+      description: |
+        Create a new volunteer position for a project.
+        
+        **Requirements:**
+        - Valid JWT token in Authorization header
+        - All required fields must be provided
+        - Project ID must reference an existing project
+      operationId: "createVolunteer"
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVolunteer'
+            example:
+              name: "Event Coordinator"
+              description: "Help coordinate community events and manage volunteer schedules"
+              requirements: "Experience in event planning, good communication skills, availability on weekends"
+              incentive: "Free event tickets and networking opportunities"
+              projectId: "123e4567-e89b-12d3-a456-426614174000"
+              maxVolunteers: 5
+      responses:
+        '201':
+          description: "Volunteer created successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Volunteer'
+                  message:
+                    type: string
+                    example: "Volunteer created successfully"
+        '400':
+          description: "Validation error"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '409':
+          description: "Conflict - volunteer already exists"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: "Unauthorized - invalid or missing token"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /volunteers/{id}:
+    get:
+      tags:
+        - Volunteers
+      summary: "Get volunteer by id"
+      description: |
+        Retrieve a volunteer position by its ID.
+        
+        **Requirements:**
+        - Valid JWT token in Authorization header
+      operationId: "getVolunteerById"
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: "The ID of the volunteer position"
+      responses:
+        '200':
+          description: "Volunteer found"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Volunteer'
+        '404':
+          description: "Volunteer not found"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: "Unauthorized - invalid or missing token"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags:
+        - Volunteers
+      summary: "Update volunteer"
+      description: |
+        Update an existing volunteer position.
+        
+        **Requirements:**
+        - Valid JWT token in Authorization header
+        - Volunteer must exist
+        - All fields are optional for updates
+      operationId: "updateVolunteer"
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: "The ID of the volunteer position"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVolunteer'
+            example:
+              name: "Updated Event Coordinator"
+              description: "Updated description for the event coordinator role"
+              maxVolunteers: 8
+      responses:
+        '200':
+          description: "Volunteer updated successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Volunteer'
+                  message:
+                    type: string
+                    example: "Volunteer updated successfully"
+        '404':
+          description: "Volunteer not found"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: "Validation error"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          description: "Unauthorized - invalid or missing token"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Volunteers
+      summary: "Delete volunteer"
+      description: |
+        Delete a volunteer position.
+        
+        **Requirements:**
+        - Valid JWT token in Authorization header
+        - Volunteer must exist
+      operationId: "deleteVolunteer"
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: "The ID of the volunteer position"
+      responses:
+        '204':
+          description: "Volunteer deleted successfully"
+        '404':
+          description: "Volunteer not found"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: "Unauthorized - invalid or missing token"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /projects/{projectId}/volunteers:
+    get:
+      tags:
+        - Volunteers
+      summary: "List volunteers by project"
+      description: |
+        Get all volunteer positions for a specific project with pagination.
+        
+        **Requirements:**
+        - Valid JWT token in Authorization header
+        - Project must exist
+      operationId: "listVolunteersByProject"
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: projectId
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: "The ID of the project"
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: "Page number for pagination"
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+          description: "Number of items per page"
+      responses:
+        '200':
+          description: "List of volunteers retrieved successfully"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      volunteers:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Volunteer'
+                      pagination:
+                        $ref: '#/components/schemas/PaginationInfo'
+        '404':
+          description: "Project not found"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: "Unauthorized - invalid or missing token"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   schemas:
     CreateProject:
@@ -640,6 +932,187 @@ components:
                 description: "Specific error message"
                 example: "Wallet address must be 56 characters long"
           description: "List of validation errors (only for 400 errors)"
+
+    ValidationError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          description: "Validation error message"
+          example: "Validation failed"
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              property:
+                type: string
+                description: "Field that failed validation"
+                example: "name"
+              value:
+                type: string
+                description: "Value that failed validation"
+                example: ""
+              constraints:
+                type: array
+                items:
+                  type: string
+                description: "Validation constraint messages"
+                example: ["Name must be at least 3 characters long"]
+          description: "List of validation errors"
+
+    PaginationInfo:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: "Total number of items"
+          example: 25
+        page:
+          type: integer
+          description: "Current page number"
+          example: 1
+        pageSize:
+          type: integer
+          description: "Number of items per page"
+          example: 10
+        totalPages:
+          type: integer
+          description: "Total number of pages"
+          example: 3
+
+    CreateVolunteer:
+      type: object
+      required:
+        - name
+        - description
+        - requirements
+        - projectId
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: "Name of the volunteer position"
+          example: "Event Coordinator"
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+          description: "Detailed description of the volunteer position"
+          example: "Help coordinate community events and manage volunteer schedules"
+        requirements:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: "Requirements and qualifications for the position"
+          example: "Experience in event planning, good communication skills, availability on weekends"
+        incentive:
+          type: string
+          maxLength: 500
+          description: "Optional incentive or benefit for volunteers"
+          example: "Free event tickets and networking opportunities"
+        projectId:
+          type: string
+          format: uuid
+          description: "ID of the project this volunteer position belongs to"
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        maxVolunteers:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: "Maximum number of volunteers for this position"
+          example: 5
+
+    UpdateVolunteer:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 200
+          description: "Name of the volunteer position"
+          example: "Updated Event Coordinator"
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+          description: "Detailed description of the volunteer position"
+          example: "Updated description for the event coordinator role"
+        requirements:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          description: "Requirements and qualifications for the position"
+          example: "Updated requirements for the position"
+        incentive:
+          type: string
+          maxLength: 500
+          description: "Optional incentive or benefit for volunteers"
+          example: "Updated incentives for volunteers"
+        maxVolunteers:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: "Maximum number of volunteers for this position"
+          example: 8
+
+    Volunteer:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - requirements
+        - projectId
+        - maxVolunteers
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "Unique identifier for the volunteer position"
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        name:
+          type: string
+          description: "Name of the volunteer position"
+          example: "Event Coordinator"
+        description:
+          type: string
+          description: "Detailed description of the volunteer position"
+          example: "Help coordinate community events and manage volunteer schedules"
+        requirements:
+          type: string
+          description: "Requirements and qualifications for the position"
+          example: "Experience in event planning, good communication skills, availability on weekends"
+        incentive:
+          type: string
+          nullable: true
+          description: "Optional incentive or benefit for volunteers"
+          example: "Free event tickets and networking opportunities"
+        projectId:
+          type: string
+          format: uuid
+          description: "ID of the project this volunteer position belongs to"
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        maxVolunteers:
+          type: integer
+          description: "Maximum number of volunteers for this position"
+          example: 5
+        createdAt:
+          type: string
+          format: date-time
+          description: "Timestamp when the volunteer position was created"
+          example: "2024-01-15T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: "Timestamp when the volunteer position was last updated"
+          example: "2024-01-15T10:30:00Z"
 
   securitySchemes:
     BearerAuth:
