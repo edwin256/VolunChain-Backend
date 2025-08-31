@@ -1,5 +1,6 @@
 import { Router } from "express";
 import authRoutes from "./authRoutes";
+import volunteerRoutes from "../modules/volunteer/presentation/routes/volunteer.routes";
 
 const router = Router();
 
@@ -25,11 +26,13 @@ router.get("/", (req, res) => {
 // Mount all routes
 router.use("/auth", authRoutes);
 
+// volunteer routes (CRUD + list-by-project)
+router.use("/volunteers", volunteerRoutes);
+router.use("/projects", volunteerRoutes);
+
 // TODO: Add other routes as they are tested and ready
 // router.use("/users", userRoutes);
 // router.use("/organizations", organizationRoutes);
-// router.use("/projects", projectRoutes);
-// router.use("/volunteers", volunteerRoutes);
 // router.use("/certificates", certificateRoutes);
 // router.use("/nft", nftRoutes);
 // router.use("/metrics", metricsRoutes);
