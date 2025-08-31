@@ -4,6 +4,9 @@ import {
   IsOptional,
   MinLength,
   MaxLength,
+  IsInt,
+  Min,
+  Max,
 } from "class-validator";
 
 export class CreateVolunteerDTO {
@@ -31,6 +34,12 @@ export class CreateVolunteerDTO {
 
   @IsUUID(4, { message: "Project ID must be a valid UUID" })
   projectId: string;
+
+  @IsOptional()
+  @IsInt({ message: "Max volunteers must be an integer" })
+  @Min(1, { message: "Max volunteers must be at least 1" })
+  @Max(1000, { message: "Max volunteers cannot exceed 1000" })
+  maxVolunteers?: number;
 }
 
 export class UpdateVolunteerDTO {
@@ -58,6 +67,12 @@ export class UpdateVolunteerDTO {
   @IsString({ message: "Incentive must be a string" })
   @MaxLength(500, { message: "Incentive cannot exceed 500 characters" })
   incentive?: string;
+
+  @IsOptional()
+  @IsInt({ message: "Max volunteers must be an integer" })
+  @Min(1, { message: "Max volunteers must be at least 1" })
+  @Max(1000, { message: "Max volunteers cannot exceed 1000" })
+  maxVolunteers?: number;
 }
 
 export interface VolunteerResponseDTO {
@@ -67,6 +82,7 @@ export interface VolunteerResponseDTO {
   requirements: string;
   incentive?: string | null;
   projectId: string;
+  maxVolunteers: number;
   createdAt: Date;
   updatedAt: Date;
 }
